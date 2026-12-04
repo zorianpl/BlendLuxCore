@@ -700,6 +700,7 @@ class ObjectCache2:
             # but the same (missing) proxy path would collide on this path-based key and
             # wrongly share each other's cached fallback mesh.
 
+
         # Important: we need the data of the original object, not the evaluated one.
         # The instancing state has to be part of the key because a non-instanced mesh
         # has its transformation baked-in and can't be used by other instances.

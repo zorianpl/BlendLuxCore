@@ -1,4 +1,6 @@
-from mathutils import Matrix
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.interpolate import poly_3d_calc
 import bpy
 import math
 import numpy as np
@@ -410,6 +412,56 @@ def get_strand_seg(idx, strand):
 
 
 # Code for Hair Curves in Blender 3.5
+def get_hair_curves_uvs(obj, depsgraph, points, points_per_strand, settings):
+    """Get one UV coordinate per strand (flat array). Empty if there are none.
+
+    The "surface_uv_coordinate" attribute is used if available. Otherwise the UVs
+    are read from the surface the hair grows on, at the point closest to each root.
+    """
+    attribute = obj.data.attributes.get("surface_uv_coordinate")
+    if (
+        attribute
+        and attribute.domain == "CURVE"
+        and attribute.data_type in {"FLOAT2", "FLOAT_VECTOR"}
+    ):
+        size = 2 if attribute.data_type == "FLOAT2" else 3
+        uvs = np.empty(len(attribute.data) * size, dtype=np.float32)
+        attribute.data.foreach_get("vector", uvs)
+        return uvs.reshape(-1, size)[:, :2].ravel()
+
+    surface = getattr(obj.data, "surface", None) or obj.parent
+    if surface is None or surface.type != "MESH" or len(points_per_strand) == 0:
+        return np.empty(shape=0, dtype=np.float32)
+
+    surface = surface.evaluated_get(depsgraph)
+    mesh = surface.to_mesh()
+    try:
+        layer = mesh.uv_layers.active
+        if not settings.use_active_uv_map:
+            layer = mesh.uv_layers.get(settings.uv_map_name) or layer
+        if layer is None or len(mesh.polygons) == 0:
+            return np.empty(shape=0, dtype=np.float32)
+
+        triangles = [(t.vertices[:], t.loops[:]) for t in mesh.loop_triangles]
+        coords = [v.co.copy() for v in mesh.vertices]
+        tree = BVHTree.FromPolygons(coords, [verts for verts, _ in triangles])
+        to_surface = surface.matrix_world.inverted() @ obj.matrix_world
+        first_points = np.concatenate(([0], np.cumsum(points_per_strand)[:-1]))
+        uvs = np.zeros((len(points_per_strand), 2), dtype=np.float32)
+        for i, root in enumerate(points.reshape(-1, 3)[first_points].tolist()):
+            location, _, index, _ = tree.find_nearest(to_surface @ Vector(root))
+            if index is None:
+                continue
+            verts, loops = triangles[index]
+            weights = poly_3d_calc([coords[v] for v in verts], location)
+            for weight, loop in zip(weights, loops):
+                uv = layer.uv[loop].vector
+                uvs[i] += (weight * uv.x, weight * uv.y)
+        return uvs.ravel()
+    finally:
+        surface.to_mesh_clear()
+
+
 def convert_hair_curves(
     exporter, depsgraph, obj, obj_key, luxcore_scene, is_for_duplication
 ):
@@ -450,9 +502,6 @@ def convert_hair_curves(
     copy_uvs = settings.copy_uv_coords
 
     if export_color != "none" or uvs_needed:
-        emitter_mesh = obj.parent.to_mesh(depsgraph=depsgraph)
-        vertex_colors = emitter_mesh.vertex_colors
-
         if export_color == "uv_texture_map" and image:
             try:
                 image_filename = ImageExporter.export(
@@ -471,16 +520,16 @@ def convert_hair_curves(
         #                                 strands_count, start, dupli_count, mod, num_children)
 
         if uvs_needed:
-            uvs = np.fromiter(
-                (
-                    elem
-                    for uv_coord in obj.data.attributes[
-                        "surface_uv_coordinate"
-                    ].data
-                    for elem in uv_coord.vector
-                ),
-                dtype=np.float32,
+            uvs = get_hair_curves_uvs(
+                obj, depsgraph, points, points_per_strand, settings
             )
+            if len(uvs) == 0:
+                image_filename = ""
+                LuxCoreErrorLog.add_warning(
+                    "No UV coordinates found for hair curves, texture ignored "
+                    "(set a surface with a UV map)",
+                    obj_name=obj.name,
+                )
 
     if len(uvs) == 0:
         copy_uvs = False

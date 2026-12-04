@@ -10,38 +10,21 @@ checkbox (off by default) -- see engine/final.py's _render_layer(),
 which dispatches here instead of the normal path only when that
 checkbox is on AND engine.is_animation is True.
 
-DESIGN: WHY NOTHING HERE READS BLENDER'S DEPSGRAPH FOR CHANGES.
-The obvious-looking alternative -- infer per-frame what changed from
-Blender's own dependency graph (depsgraph.updates / is_updated_geometry)
-the same way ObjectCache2.update() already does for viewport rendering
--- was tried and rejected. It is not reliable enough to build this on:
-it can report a change far too broadly (a Geometry Nodes system
-producing new instances anywhere in the scene can spuriously flag
-completely unrelated, untouched objects as "geometry updated" on that
-same frame -- confirmed directly, see the notes: a static Cube got its
-scale doubled purely because some other GN system elsewhere first
-produced new instances that frame) and it can just as easily miss a
-real change that DOES need picking up. Either failure mode is worse
-than doing nothing automatically. So this mode instead follows the same
-model other renderers built around a persistent render session use
-(e.g. Octane): every object is exported once and treated as completely
-static afterwards, full stop -- no inference, no guessing from
-Blender's change-tracking metadata. The only way anything moves or
-changes after frame 1 is if you explicitly say so, per object (or per
-Geometry Nodes / Collection Instance parent), via
-obj.luxcore.always_reexport ("Always Re-check (Persistent Data)" in
-Object Properties > LuxCore). Everything not flagged stays on the fast,
-already-proven batched path; only the explicitly-flagged subset pays
-any per-frame cost at all.
-
 See PERSISTENT_DATA_ANIMATION_NOTES.md for the full history and the
 standalone test scripts this was proven in first
 (live_session_gui_test_addon.py and friends).
 
 KNOWN LIMITATIONS (opt-in only, normal rendering is entirely unaffected):
 - Only the camera and objects/instancing-parents with
-  obj.luxcore.always_reexport enabled can move/change between frames.
-  Everything else is exported once on frame 1 and then frozen.
+  obj.luxcore.always_reexport enabled ("Always Re-check (Persistent
+  Data)" in Object Properties > LuxCore) can move/change between
+  frames. Everything else is exported once on frame 1 and then frozen.
+- update_flagged_only() is untested for Geometry-Nodes-driven instance-
+  COUNT changes on a flagged group (that combination hit a different,
+  unrelated bug -- batch obj_key mismatch on delete -- when this method
+  was first written, see the notes) -- fine for a plain moving/rotating/
+  scaling mesh, not yet verified for a flagged GN duplicator whose
+  instance count varies frame to frame.
 - No live mid-frame scene editing: the normal
   engine.exporter.get_changes()/update_session() polling
   engine/final.py's _render_layer() does every loop iteration is
@@ -174,6 +157,19 @@ def _create_session(engine, depsgraph, statistics, view_layer, key):
     # for why a separate, later re-derivation was tried first and
     # confirmed unreliable).
 
+    # TEMP diagnostic (2026-09-24): direct ground truth, bypassing all
+    # the print-chasing above -- is a flagged object actually present
+    # in exported_objects after first_run(), regardless of whether
+    # flagged_reexport_keys got populated for it? Borrowed from
+    # debug-helpers/persistent_data_gpu_test.py's dump_scene_transforms().
+    matching = [
+        k for k in engine.exporter.object_cache2.exported_objects
+        if "rzoza" in k.lower() or "brzoza" in k.lower()
+    ]
+    print(f"[first_run-diag] exported_objects keys matching 'Brzoza': {matching}")
+    print(f"[first_run-diag] flagged_reexport_keys after first_run(): "
+          f"{engine.exporter.flagged_reexport_keys}")
+
     _cache[key] = {
         "exporter": engine.exporter,
         "session": engine.session,
@@ -236,7 +232,9 @@ def render_layer(engine, depsgraph, statistics, view_layer):
         engine.session.UpdateStats()
         return engine.session.GetStats()
 
+    # AZR fix 2026-11-30: stale pass statistic after GetFilm().Clear() made frame N render N*target samples.
     pass_before = _current_stats().Get("stats.renderengine.pass").GetInt()
+    reset_seen = pass_before == 0
     target_pass = pass_before + target_samples if target_samples is not None else None
     render_t0 = time()
     last_draw = 0.0
@@ -264,7 +262,14 @@ def render_layer(engine, depsgraph, statistics, view_layer):
         if now - last_draw > fast_refresh_duration or manual_refresh_requested:
             engine.framebuffer.draw(engine, engine.session, depsgraph.scene, render_stopped=False)
             last_draw = now
-        samples_done = target_pass is not None and pass_now >= target_pass
+        if not reset_seen and pass_now < pass_before:
+            reset_seen = True
+        if target_samples is None:
+            samples_done = False
+        elif reset_seen:
+            samples_done = pass_now >= target_samples
+        else:
+            samples_done = pass_now >= target_pass
         time_done = target_seconds is not None and (now - render_t0) >= target_seconds
         if samples_done or time_done:
             break
@@ -276,7 +281,7 @@ def render_layer(engine, depsgraph, statistics, view_layer):
     engine.framebuffer.draw(engine, engine.session, depsgraph.scene, render_stopped=True)
 
     print(f"[Engine/PersistentDataAnimation] frame={scene.frame_current} "
-          f"mode={mode} total={time() - render_t0:.3f}s")
+          f"mode={mode} total={time() - render_t0:.3f}s pass_before={pass_before} reset_seen={reset_seen}")
 
     # Deliberately do NOT Stop()/del engine.session here -- that is the
     # whole point. The session stays alive in _cache until the whole
