@@ -30,7 +30,24 @@ class LUXCORE_PT_context_world(WorldButtonsPanel, Panel):
         if context.world.luxcore.use_cycles_settings:
             self.draw_cycles_settings(context)
         else:
-            self.draw_luxcore_settings(context)
+            self.draw_world_nodes(context)
+            if not context.world.luxcore.node_tree:
+                self.draw_luxcore_settings(context)
+
+    def draw_world_nodes(self, context):
+        layout = self.layout
+        world = context.world
+        layout.label(text="World Nodes:")
+        utils_ui.template_node_tree(layout, world.luxcore, "node_tree", icons.WORLD,
+                                    "LUXCORE_WORLD_MT_world_select_world_node_tree",
+                                    "luxcore.world_show_world_node_tree",
+                                    "luxcore.world_new_world_node_tree",
+                                    "luxcore.world_unlink_world_node_tree")
+        if world.luxcore.node_tree:
+            col = layout.column(align=True)
+            col.label(text="The world light is built from the nodes", icon=icons.INFO)
+            col.prop_search(world.luxcore, "lightgroup", context.scene.luxcore.lightgroups, "custom",
+                            icon=icons.LIGHTGROUP, text="")
 
     def draw_cycles_settings(self, context):
         layout = self.layout
@@ -108,7 +125,8 @@ class LUXCORE_WORLD_PT_sky2(WorldButtonsPanel, Panel):
         engine = context.scene.render.engine
         world = context.world
         return (world and not world.luxcore.use_cycles_settings
-                and engine == "LUXCORE" and world.luxcore.light == "sky2")
+                and engine == "LUXCORE" and world.luxcore.light == "sky2"
+                and not world.luxcore.node_tree)
     
     def draw(self, context):
         layout = self.layout
@@ -151,7 +169,8 @@ class LUXCORE_WORLD_PT_infinite(WorldButtonsPanel, Panel):
         engine = context.scene.render.engine
         world = context.world
         return (world and not world.luxcore.use_cycles_settings
-                and engine == "LUXCORE" and world.luxcore.light == "infinite")
+                and engine == "LUXCORE" and world.luxcore.light == "infinite"
+                and not world.luxcore.node_tree)
 
     def draw(self, context):
         layout = self.layout

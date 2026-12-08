@@ -144,6 +144,11 @@ classes = (
     world.LUXCORE_OT_world_show_volume_node_tree,
     world.LUXCORE_OT_world_set_ground_black,
     world.LUXCORE_OT_create_sun_hemi,
+    world.LUXCORE_OT_world_new_world_node_tree,
+    world.LUXCORE_OT_world_unlink_world_node_tree,
+    world.LUXCORE_OT_world_set_world_node_tree,
+    world.LUXCORE_WORLD_MT_world_select_world_node_tree,
+    world.LUXCORE_OT_world_show_world_node_tree,
 )
 
 submodules = (lol, keymaps)

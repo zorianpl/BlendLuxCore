@@ -9,6 +9,7 @@ OUTPUT_MAP = {
     "luxcore_material_nodes": "LuxCoreNodeMatOutput",
     "luxcore_texture_nodes": "LuxCoreNodeTexOutput",
     "luxcore_volume_nodes": "LuxCoreNodeVolOutput",
+    "luxcore_world_nodes": "LuxCoreNodeWorldOutput",
 }
 
 TREE_TYPES = {
@@ -21,6 +22,7 @@ TREE_ICONS = {
     "luxcore_material_nodes": icons.NTREE_MATERIAL,
     "luxcore_texture_nodes": icons.NTREE_TEXTURE,
     "luxcore_volume_nodes": icons.NTREE_VOLUME,
+    "luxcore_world_nodes": icons.WORLD,
 }
 
 

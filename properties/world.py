@@ -112,6 +112,14 @@ class LuxCoreWorldProps(bpy.types.PropertyGroup):
                                      description=ENVLIGHT_CACHE_DESC)
 
     volume: PointerProperty(type=bpy.types.NodeTree)
+
+    # World node tree (LuxCore World Nodes). If set, it replaces the light settings above
+    def poll_world_tree(self, node_tree):
+        return node_tree.bl_idname == "luxcore_world_nodes"
+
+    node_tree: PointerProperty(name="World Nodes", type=bpy.types.NodeTree, poll=poll_world_tree,
+                               description="Build the world light from nodes "
+                                           "(background, lighting and reflections can differ)")
     
     @classmethod
     def register(cls):

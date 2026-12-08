@@ -4,7 +4,7 @@ import bpy
 
 from .. import icons
 from .. import utils
-from . import base, sockets, materials, shapes, textures, volumes
+from . import base, sockets, materials, shapes, textures, volumes, world
 from .base import (
     TREE_TYPES,
     TREE_ICONS,
@@ -17,7 +17,7 @@ from .base import (
 if _needs_reload:
     import importlib
 
-    modules = (base, sockets, materials, shapes, textures, volumes)
+    modules = (base, sockets, materials, shapes, textures, volumes, world)
     for module in modules:
         importlib.reload(module)
 
@@ -47,7 +47,7 @@ classes = (
     sockets.LuxCoreSocketShape,
 )
 
-submodules = (materials, shapes, textures, volumes)
+submodules = (materials, shapes, textures, volumes, world)
 
 
 def register():

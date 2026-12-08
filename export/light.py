@@ -362,6 +362,16 @@ def convert_world(exporter, world, scene, is_viewport_render):
         assert isinstance(world, bpy.types.World)
         luxcore_name = WORLD_BACKGROUND_LIGHT_NAME
         prefix = "scene.lights." + luxcore_name + "."
+        if exporter is not None:
+            exporter.world_light_names = set()
+
+        if world.luxcore.node_tree and not world.luxcore.use_cycles_settings:
+            # World node tree: can export several lights (background / lighting / reflections)
+            from . import world_nodes
+            props, names = world_nodes.convert(exporter, scene, world, is_viewport_render, luxcore_name)
+            if exporter is not None:
+                exporter.world_light_names = set(names)
+            return props if names else None
 
         if world.luxcore.use_cycles_settings:
             definitions = _convert_cycles_world(exporter, scene, world, is_viewport_render)
@@ -369,6 +379,8 @@ def convert_world(exporter, world, scene, is_viewport_render):
             definitions = _convert_luxcore_world(exporter, scene, world, is_viewport_render)
 
         if definitions:
+            if exporter is not None:
+                exporter.world_light_names = {luxcore_name}
             return utils.luxutils.create_props(prefix, definitions)
         else:
             return None

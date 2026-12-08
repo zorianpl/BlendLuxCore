@@ -844,15 +844,20 @@ class Exporter(object):
                 pass
 
         if changes & Change.WORLD:
-            if (
-                not self.scene.world
-                or self.scene.world.luxcore.light == "none"
-            ):
-                luxcore_scene.DeleteLight(WORLD_BACKGROUND_LIGHT_NAME)
+            old_names = set(getattr(self, "world_light_names", {WORLD_BACKGROUND_LIGHT_NAME}))
+            if not self.scene.world:
+                self.world_light_names = set()
 
             world_props = world.convert(
                 self, depsgraph, self.scene, is_viewport_render=context is not None
             )
+            # Delete world lights that are no longer exported (light set to "none",
+            # or a world node tree that now exports fewer lights)
+            for name in old_names - set(getattr(self, "world_light_names", set())):
+                try:
+                    luxcore_scene.DeleteLight(name)
+                except Exception as error:
+                    print("[BLC] DeleteLight(%s): %s" % (name, error))
             props.Set(world_props)
 
         return props
