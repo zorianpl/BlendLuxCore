@@ -512,6 +512,25 @@ def official_addon_enabled():
     return None
 
 
+def _restore_exec_bits(folder):
+    """Blender unpacks the extension zip without file modes: make the denoiser
+    executable again (Linux/macOS)."""
+    import stat
+    for sub in ("pyluxcore.oidn", "pyluxcore.libs", "pyluxcore.dylibs"):
+        path = folder / sub
+        if not path.is_dir():
+            continue
+        for item in path.iterdir():
+            if item.is_file() and not item.name.endswith((".txt", ".md")):
+                mode = item.stat().st_mode
+                wanted = mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                if mode != wanted:
+                    try:
+                        item.chmod(wanted)
+                    except OSError as error:
+                        print(f"[BLC] Could not make '{item}' executable: {error}")
+
+
 def ensure_pyluxcore():
     """Put the pyluxcore shipped with this add-on first on sys.path."""
     lib = str(PRIVATE_LIB_FOLDER)
@@ -530,6 +549,9 @@ def ensure_pyluxcore():
 
     if not PRIVATE_LIB_FOLDER.is_dir():
         raise RuntimeError(f"pyluxcore not found in the add-on ('{lib}')")
+
+    if os.name == "posix":
+        _restore_exec_bits(PRIVATE_LIB_FOLDER)
 
     if lib in sys.path:
         sys.path.remove(lib)
