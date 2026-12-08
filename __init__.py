@@ -73,6 +73,14 @@ def register():
     utils.register_module("Main", [], submodules)
 
     pyluxcore.Init(utils.log.LuxCoreLog.add)
+
+    # Prague Sky dataset: download once in the background if there is none
+    def _prague_dataset():
+        from .utils import prague_dataset
+        prague_dataset.ensure_on_startup()
+        if prague_dataset.state["running"]:
+            ui.addon_preferences.redraw_while_downloading()
+    bpy.app.timers.register(_prague_dataset, first_interval=2.0)
     print(
         f"BlendLuxCore {utils.get_version_string()} registered "
         f"(with pyluxcore {version('pyluxcore')})"

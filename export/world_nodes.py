@@ -210,7 +210,11 @@ def prague_dataset_path():
     """Absolute path of the Prague dataset from the add-on preferences, or "" if the file is missing."""
     prefs = utils.get_addon_preferences(bpy.context)
     dataset = bpy.path.abspath(prefs.prague_dataset) if prefs.prague_dataset else ""
-    return dataset if dataset and os.path.isfile(dataset) else ""
+    if dataset and os.path.isfile(dataset):
+        return dataset
+    # Automatically downloaded copy (utils/prague_dataset.py)
+    from ..utils import prague_dataset
+    return prague_dataset.downloaded_path()
 
 
 def prague_sun_objects(world):

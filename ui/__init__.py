@@ -54,6 +54,7 @@ if _needs_reload:
 
 classes = (
     addon_preferences.LuxCoreAddonPreferences,
+    addon_preferences.LUXCORE_OT_prague_dataset_download,
     blender_object.LUXCORE_OBJECT_PT_object,
     blender_hair_curves.LUXCORE_DATA_PT_curve_hair,
     camera.LUXCORE_CAMERA_PT_presets,

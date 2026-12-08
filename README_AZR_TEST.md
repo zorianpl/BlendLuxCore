@@ -9,15 +9,18 @@ It installs **next to** the official BlendLuxCore and does not change it.
 ## Requirements
 - Windows 64-bit
 - Blender 5.1 or newer (Python 3.13)
-- For the Prague Sky node: the dataset file `SkyModelDatasetGround.dat` (about 100 MB)
-  from the Prague Sky Model project (https://github.com/PetrVevoda/pragueskymodel)
+- Online access allowed in Blender (Preferences > System > Network) for the first start:
+  the add-on then downloads the Prague Sky dataset (about 108 MB) by itself
 
 ## Install
 1. Edit > Preferences > Add-ons: **disable** "BlendLuxCore" (do not remove it).
 2. Save the preferences and **restart Blender**.
 3. Edit > Preferences > Get Extensions > menu (top right) > Install from Disk…
    and select `blendluxcore_azr_test-….zip`. Enable "BlendLuxCore AZR Test".
-4. Add-on preferences: set the path to `SkyModelDatasetGround.dat`.
+4. Nothing to set: the Prague Sky dataset is downloaded in the background from the
+   official sources of the Prague Sky Model authors (github.com/PetrVevoda/pragueskymodel,
+   Zenodo record 19140728). The add-on preferences show the status; there is also a
+   Download button and a field for your own dataset file (e.g. on a computer without internet).
 
 The render engine is called **"LuxCore (AZR test)"**. Scenes are the same as with
 the official add-on: you can open your .blend files in both.

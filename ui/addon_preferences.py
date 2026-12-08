@@ -116,8 +116,8 @@ class LuxCoreAddonPreferences(AddonPreferences):
     prague_dataset: StringProperty(
         name="Prague Sky Dataset",
         description=(
-            "SkyModelDataset.dat of the Prague Sky Model, used by the Prague Sky world node "
-            "(download: github.com/PetrVevoda/pragueskymodel)"
+            "Optional: your own dataset file of the Prague Sky Model. Empty = the ground level "
+            "dataset that the add-on downloads automatically (github.com/PetrVevoda/pragueskymodel)"
         ),
         subtype="FILE_PATH",
         default="",
@@ -219,6 +219,20 @@ class LuxCoreAddonPreferences(AddonPreferences):
         split = row.split(factor=SPLIT_FACTOR)
         split.label(text="Prague Sky Dataset:")
         split.prop(self, "prague_dataset", text="")
+        from ..utils import prague_dataset
+        row = layout.row()
+        split = row.split(factor=SPLIT_FACTOR)
+        split.label(text="")
+        if prague_dataset.state["running"]:
+            split.label(text=prague_dataset.state["status"], icon=icons.INFO)
+        elif self.prague_dataset:
+            split.label(text="Own file is used")
+        elif prague_dataset.downloaded_path():
+            split.label(text="Downloaded dataset is used")
+        else:
+            sub = split.row()
+            sub.label(text=prague_dataset.state["status"] or "Not downloaded yet")
+            sub.operator("luxcore.prague_dataset_download", text="Download", icon=icons.DOWNLOAD)
 
         row = layout.row()
         row.label(text="Community:")
@@ -298,3 +312,27 @@ class LuxCoreAddonPreferences(AddonPreferences):
 
         # LuxCore Online Library
         self._draw_lol()
+
+
+class LUXCORE_OT_prague_dataset_download(bpy.types.Operator):
+    bl_idname = "luxcore.prague_dataset_download"
+    bl_label = "Download Prague Sky Dataset"
+    bl_description = "Download the Prague Sky Model dataset (about 108 MB) from the authors"
+
+    def execute(self, context):
+        from ..utils import prague_dataset
+        self.report({"INFO"}, prague_dataset.start_download(force=True))
+        redraw_while_downloading()
+        return {"FINISHED"}
+
+
+def redraw_while_downloading():
+    """Keep the preferences window up to date while the dataset is downloaded."""
+    def tick():
+        from ..utils import prague_dataset
+        for window in bpy.context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type == "PREFERENCES":
+                    area.tag_redraw()
+        return 0.5 if prague_dataset.state["running"] else None
+    bpy.app.timers.register(tick, first_interval=0.5)
