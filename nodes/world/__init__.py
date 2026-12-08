@@ -13,7 +13,7 @@ Export entry point: export/world_nodes.py
 import bpy
 import nodeitems_utils
 from bpy.props import (
-    BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty,
+    BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty, IntProperty,
     PointerProperty,
 )
 from bpy.utils import register_class, unregister_class
@@ -207,7 +207,7 @@ class LuxCoreNodeWorldPragueSky(bpy.types.Node, LuxCoreWorldNode):
                            description="Sun direction around the Z axis, 0 = +Y (used without a sun lamp)")
     gain: FloatProperty(name="Gain", default=0.00002, min=0, precision=6, step=0.00001,
                         update=force_update)
-    visibility: FloatProperty(name="Visibility (km)", default=59.4, min=20, max=131.8,
+    visibility: FloatProperty(name="Visibility (km)", default=100, min=20, max=131.8,
                               update=force_update,
                               description="Horizontal visibility: low = hazy, high = clear air")
     altitude: FloatProperty(name="Altitude (m)", default=0, min=0, max=15000, update=force_update,
@@ -225,6 +225,27 @@ class LuxCoreNodeWorldPragueSky(bpy.types.Node, LuxCoreWorldNode):
                             description="Multiplier of the sun on top of Gain")
     sun_relsize: FloatProperty(name="Sun Size", default=1, min=1, soft_max=50, update=force_update,
                                description="1 = real sun disc; larger = softer shadows")
+    clouds_enable: BoolProperty(name="Clouds", default=False, update=force_update,
+                                description="Procedural clouds, baked into the sky (background, "
+                                            "reflections and lighting) and dimming the sun")
+    clouds_coverage: FloatProperty(name="Coverage", default=0.4, min=0, max=1, update=force_update,
+                                   description="How much of the sky is covered")
+    clouds_density: FloatProperty(name="Density", default=1, min=0, soft_max=3, update=force_update,
+                                  description="Lower = thinner, brighter clouds; higher = darker bottoms")
+    clouds_height: FloatProperty(name="Height (m)", default=1500, min=50, soft_max=8000,
+                                 update=force_update, description="Cloud base above the observer")
+    clouds_thickness: FloatProperty(name="Thickness (m)", default=1800, min=100, soft_max=8000,
+                                    update=force_update)
+    clouds_scale: FloatProperty(name="Size", default=1, min=0.05, soft_max=5, update=force_update,
+                                description="Size of the clouds (1 = typical cumulus)")
+    clouds_detail: FloatProperty(name="Detail", default=0.5, min=0, max=1, update=force_update,
+                                 description="Erosion of the cloud edges")
+    clouds_seed: IntProperty(name="Seed", default=0, min=0, update=force_update,
+                             description="Another random cloud field")
+    clouds_offset: FloatVectorProperty(name="Position (km)", default=(0, 0), size=2,
+                                       update=force_update, description="Move the cloud field")
+    clouds_sunshadow: BoolProperty(name="Clouds Block Sun", default=True, update=force_update,
+                                   description="The sun gets weaker when a cloud is in front of it")
     resolution: EnumProperty(name="Resolution", default="2048", update=force_update,
                              items=[("2048", "2048 x 1024", "About 25 MB on the GPU"),
                                     ("4096", "4096 x 2048", "Sharper sky in the background, about 100 MB")],
@@ -252,6 +273,20 @@ class LuxCoreNodeWorldPragueSky(bpy.types.Node, LuxCoreWorldNode):
             col = layout.column(align=True)
             col.prop(self, "sun_gain")
             col.prop(self, "sun_relsize")
+        layout.prop(self, "clouds_enable")
+        if self.clouds_enable:
+            col = layout.column(align=True)
+            col.prop(self, "clouds_coverage", slider=True)
+            col.prop(self, "clouds_density")
+            col.prop(self, "clouds_scale")
+            col.prop(self, "clouds_detail", slider=True)
+            col = layout.column(align=True)
+            col.prop(self, "clouds_height")
+            col.prop(self, "clouds_thickness")
+            layout.prop(self, "clouds_offset")
+            row = layout.row()
+            row.prop(self, "clouds_seed")
+            layout.prop(self, "clouds_sunshadow")
         layout.prop(self, "resolution", text="")
 
     def world_layers(self, ctx, roles):

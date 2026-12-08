@@ -132,6 +132,19 @@ class Context:
             "altitude": node.altitude,
             "groundalbedo": node.groundalbedo,
         }
+        if node.clouds_enable:
+            common.update({
+                "clouds.enable": True,
+                "clouds.coverage": node.clouds_coverage,
+                "clouds.density": node.clouds_density,
+                "clouds.height": node.clouds_height,
+                "clouds.thickness": node.clouds_thickness,
+                "clouds.scale": node.clouds_scale,
+                "clouds.detail": node.clouds_detail,
+                "clouds.seed": node.clouds_seed,
+                "clouds.offset": [node.clouds_offset[0] * 1000, node.clouds_offset[1] * 1000],
+                "clouds.sunshadow": node.clouds_sunshadow,
+            })
         width = int(node.resolution)
         sky = dict(common, **{
             "type": "sky3",
