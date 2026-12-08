@@ -117,14 +117,28 @@ class WorldCache:
             world_updated = depsgraph.id_type_updated("WORLD") or self.world_name != world.name_full
 
             # The sun influcences the world, e.g. through direction and turbidity if sky2 is used
-            if world.luxcore.light == "sky2" and depsgraph.id_type_updated("OBJECT"):
-                for dg_update in depsgraph.updates:
-                    if dg_update.id == world.luxcore.sun:
-                        world_updated = True
-                        break
+            if depsgraph.id_type_updated("OBJECT"):
+                suns = self._world_suns(world)
+                if suns:
+                    for dg_update in depsgraph.updates:
+                        if dg_update.id.original in suns:
+                            world_updated = True
+                            break
         elif self.world_name:
             # We had a world, but it was deleted
             world_updated = True
 
         self.world_name = world.name_full if world else None
         return world_updated
+
+    @staticmethod
+    def _world_suns(world):
+        """Sun objects whose direction drives the world (panel sky2 or Sky nodes in the world node tree)"""
+        world = world.original
+        tree = world.luxcore.node_tree
+        if tree and not world.luxcore.use_cycles_settings:
+            return [node.sun.original for node in tree.nodes
+                    if getattr(node, "sun", None) and not node.mute]
+        if world.luxcore.light == "sky2" and world.luxcore.sun:
+            return [world.luxcore.sun.original]
+        return []
