@@ -370,7 +370,12 @@ def convert_world(exporter, world, scene, is_viewport_render):
         if exporter is not None:
             exporter.world_light_names = set()
 
-        if world.luxcore.node_tree and not world.luxcore.use_cycles_settings:
+        node_tree = world.luxcore.node_tree
+        if node_tree and not world.luxcore.use_cycles_settings and utils_node.get_active_output(node_tree) is None:
+            # Empty tree or no output: use the panel settings, so the world does not go black
+            LuxCoreErrorLog.add_warning('World node tree "%s" has no active World Output, '
+                                        'the World panel settings are used' % node_tree.name)
+        elif node_tree and not world.luxcore.use_cycles_settings:
             # World node tree: can export several lights (background / lighting / reflections)
             from . import world_nodes
             props, names = world_nodes.convert(exporter, scene, world, is_viewport_render, luxcore_name)

@@ -148,31 +148,11 @@ class LUXCORE_OT_create_sun_hemi(bpy.types.Operator):
 # World node tree (LuxCore World Nodes)
 # ------------------------------------------------------------------------------
 
-def init_world_node_tree(node_tree, world):
-    """Default tree: HDRI (or Sky / Flat Color, taken from the world panel) -> World Output."""
-    nodes = node_tree.nodes
-    output = nodes.new("LuxCoreNodeWorldOutput")
-    output.location = (300, 0)
-
-    light = world.luxcore.light if world else "infinite"
-    if light == "sky2":
-        source = nodes.new("LuxCoreNodeWorldSky")
-        source.sun = world.luxcore.sun
-        source.gain = world.luxcore.sun_sky_gain
-        source.turbidity = world.luxcore.turbidity
-    elif light == "constantinfinite":
-        source = nodes.new("LuxCoreNodeWorldColor")
-        source.color = world.luxcore.rgb_gain
-        source.gain = world.luxcore.gain
-    else:
-        source = nodes.new("LuxCoreNodeWorldHDRI")
-        if world:
-            source.image = world.luxcore.image
-            source.rotation = world.luxcore.rotation
-            source.gain = world.luxcore.gain * 2 ** world.luxcore.exposure
-            source.gamma = world.luxcore.gamma
-    source.location = (0, 0)
-    node_tree.links.new(source.outputs["World"], output.inputs["World"])
+def init_world_node_tree(node_tree, world, operator=None):
+    """Fill the tree with nodes that reproduce the current world settings."""
+    from .world_convert import fill_tree
+    warn = (lambda msg: operator.report({"WARNING"}, msg)) if operator else None
+    return fill_tree(node_tree, world, warn)
 
 
 class LUXCORE_OT_world_new_world_node_tree(bpy.types.Operator):
@@ -190,8 +170,10 @@ class LUXCORE_OT_world_new_world_node_tree(bpy.types.Operator):
     def execute(self, context):
         world = context.world
         node_tree = bpy.data.node_groups.new(name=world.name + "_World", type="luxcore_world_nodes")
-        init_world_node_tree(node_tree, world)
+        init_world_node_tree(node_tree, world, self)
         world.luxcore.node_tree = node_tree
+        # The nodes now hold the Cycles world, so the LuxCore nodes are used from here on
+        world.luxcore.use_cycles_settings = False
         world.update_tag()
         return {"FINISHED"}
 
@@ -224,7 +206,12 @@ class LUXCORE_OT_world_set_world_node_tree(bpy.types.Operator, LUXCORE_OT_set_no
 
     def execute(self, context):
         node_tree = bpy.data.node_groups[self.node_tree_index]
+        from .world_convert import FILLED_FLAG
+        if len(node_tree.nodes) == 0 and not node_tree.get(FILLED_FLAG) and not node_tree.library:
+            # Empty tree (made in the node editor): start with the current world settings
+            init_world_node_tree(node_tree, context.world, self)
         self.set_node_tree(context.world, context.world.luxcore, "node_tree", node_tree)
+        context.world.luxcore.use_cycles_settings = False
         return {"FINISHED"}
 
 

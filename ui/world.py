@@ -28,6 +28,8 @@ class LUXCORE_PT_context_world(WorldButtonsPanel, Panel):
         self.layout.prop(context.world.luxcore, "use_cycles_settings")
 
         if context.world.luxcore.use_cycles_settings:
+            self.draw_world_nodes(context)
+            self.layout.label(text="New: convert these Cycles nodes to LuxCore World Nodes", icon=icons.INFO)
             self.draw_cycles_settings(context)
         else:
             self.draw_world_nodes(context)

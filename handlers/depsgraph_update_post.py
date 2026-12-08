@@ -3,6 +3,10 @@ from bpy.app.handlers import persistent
 
 @persistent
 def handler(scene):
+    # A world node tree made empty in the node editor starts with the current world settings
+    from ..operators.world_convert import fill_empty_world_trees
+    fill_empty_world_trees(scene)
+
     # If material name was changed, rename the node tree, too.
     for mat in bpy.data.materials:
         if mat.library:

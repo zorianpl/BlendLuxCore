@@ -334,6 +334,8 @@ def convert(exporter, scene, world, is_viewport_render, base_name):
 
         definitions["importance"] = importance
         definitions["id"] = lightgroup_id
+        # Ray Visibility panel of the world (indirect diffuse/glossy/specular) applies to the nodes too
+        light._indirect_light_visibility(definitions, world)
         if layer.roles != ALL_ROLES:
             for prop, visible in zip(ROLE_PROPS, layer.roles):
                 definitions[prop] = visible
