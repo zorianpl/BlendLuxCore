@@ -8,10 +8,12 @@ image. Layers with the same content are merged (their roles are OR-ed), so the
 common case "Background and Reflections use the same HDRI" becomes one light.
 """
 import hashlib
+import math
 import os
 import tempfile
 import types
 
+import bpy
 import pyluxcore
 from mathutils import Matrix
 
@@ -106,6 +108,49 @@ class Context:
             definitions["turbidity"] = node.turbidity
         return Layer(definitions, roles)
 
+    def layers_prague(self, node, roles):
+        from . import light
+        if not pyluxcore_supports_prague():
+            self.warn(node, "Prague Sky needs a pyluxcore with the sky3/sun3 lights")
+            return []
+        prefs = utils.get_addon_preferences(bpy.context)
+        dataset = bpy.path.abspath(prefs.prague_dataset) if prefs.prague_dataset else ""
+        if not dataset or not os.path.isfile(dataset):
+            self.warn(node, "Prague Sky dataset not found, set it in the add-on preferences")
+            return []
+
+        if node.sun:
+            sun_dir = light._calc_sun_dir(node.sun.matrix_world)
+        else:
+            e, a = node.elevation, node.azimuth
+            sun_dir = [math.cos(e) * math.sin(a), math.cos(e) * math.cos(a), math.sin(e)]
+
+        common = {
+            "dir": sun_dir,
+            "dataset": dataset,
+            "visibility": node.visibility,
+            "altitude": node.altitude,
+            "groundalbedo": node.groundalbedo,
+        }
+        width = int(node.resolution)
+        sky = dict(common, **{
+            "type": "sky3",
+            "gain": [node.gain] * 3,
+            "ground.enable": node.ground_enable,
+            "ground.color": list(node.ground_color),
+            "envmap.width": width,
+            "envmap.height": width // 2,
+        })
+        layers = [Layer(sky, roles)]
+        if node.sun_enable:
+            sun = dict(common, **{
+                "type": "sun3",
+                "gain": [node.gain * node.sun_gain] * 3,
+                "relsize": node.sun_relsize,
+            })
+            layers.append(Layer(sun, roles))
+        return layers
+
     def adjust(self, layer, node):
         definitions = dict(layer.definitions)
         factor = 2 ** node.exposure
@@ -122,6 +167,44 @@ class Context:
                 self.warn(node, "Saturation is not supported on %s, ignored" % light_type)
 
         return Layer(definitions, layer.roles, saturation)
+
+
+_supports_prague = None
+
+
+def pyluxcore_supports_prague():
+    """True if pyluxcore knows the sky3/sun3 lights (Prague Sky Model)."""
+    global _supports_prague
+    if _supports_prague is None:
+        _supports_prague = "SKY3" in _light_type_names()
+    return _supports_prague
+
+
+def _light_type_names():
+    # The light type list is not exposed: an unknown type raises "Unknown light type"
+    # while a known one complains about its own parameters (here the missing dataset)
+    try:
+        scene = pyluxcore.Scene()
+        props = pyluxcore.Properties()
+        props.Set(pyluxcore.Property("scene.lights.__blc_test.type", "sky3"))
+        props.Set(pyluxcore.Property("scene.lights.__blc_test.dataset", "__blc_missing__.dat"))
+        scene.Parse(props)
+        return {"SKY3"}
+    except Exception as error:
+        return set() if "Unknown light type" in str(error) else {"SKY3"}
+
+
+def prague_sun_objects(world):
+    """Sun lamps that a Prague Sky node with Sun Disc uses: they are not exported as lights."""
+    if not world:
+        return set()
+    world = world.original
+    tree = world.luxcore.node_tree
+    if not tree or world.luxcore.use_cycles_settings:
+        return set()
+    return {node.sun.original for node in tree.nodes
+            if node.bl_idname == "LuxCoreNodeWorldPragueSky" and node.sun
+            and node.sun_enable and not node.mute}
 
 
 def _saturate_color(color, saturation):

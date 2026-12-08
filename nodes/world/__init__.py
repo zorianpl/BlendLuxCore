@@ -187,6 +187,77 @@ class LuxCoreNodeWorldSky(bpy.types.Node, LuxCoreWorldNode):
         return [ctx.layer_sky(self, roles)]
 
 
+class LuxCoreNodeWorldPragueSky(bpy.types.Node, LuxCoreWorldNode):
+    """Prague Sky Model (Wilkie 2021): sky dome and sun disc, driven by a sun lamp.
+    Needs a pyluxcore with the sky3/sun3 lights and the SkyModelDataset.dat file
+    (path in the add-on preferences)"""
+    bl_label = "Prague Sky"
+    bl_width_default = 220
+
+    def poll_sun(self, obj):
+        return obj.type == "LIGHT" and obj.data and obj.data.type == "SUN"
+
+    sun: PointerProperty(name="Sun", type=bpy.types.Object, poll=poll_sun, update=force_update,
+                         description="Direction of the sun (rotate this lamp in the viewport). "
+                                     "The lamp itself is not rendered when Sun Disc is enabled")
+    elevation: FloatProperty(name="Elevation", default=0.6981, min=-0.1745, max=1.5708,
+                             subtype="ANGLE", update=force_update,
+                             description="Sun height above the horizon (used without a sun lamp)")
+    azimuth: FloatProperty(name="Azimuth", default=0, subtype="ANGLE", update=force_update,
+                           description="Sun direction around the Z axis, 0 = +Y (used without a sun lamp)")
+    gain: FloatProperty(name="Gain", default=0.00002, min=0, precision=6, step=0.00001,
+                        update=force_update)
+    visibility: FloatProperty(name="Visibility (km)", default=59.4, min=20, max=131.8,
+                              update=force_update,
+                              description="Horizontal visibility: low = hazy, high = clear air")
+    altitude: FloatProperty(name="Altitude (m)", default=0, min=0, max=15000, update=force_update,
+                            description="Height of the observer above sea level")
+    groundalbedo: FloatProperty(name="Ground Albedo", default=0.3, min=0, max=1, update=force_update,
+                                description="Brightness of the ground as seen by the atmosphere model")
+    ground_enable: BoolProperty(name="Use Ground Color", default=True, update=force_update,
+                                description="The Prague model is black below the horizon: "
+                                            "show this color there instead")
+    ground_color: FloatVectorProperty(name="Ground Color", default=(0.35, 0.33, 0.3), min=0, max=1,
+                                      subtype="COLOR", update=force_update)
+    sun_enable: BoolProperty(name="Sun Disc", default=True, update=force_update,
+                             description="Add the sun (direct light and visible disc)")
+    sun_gain: FloatProperty(name="Sun Strength", default=1, min=0, soft_max=4, update=force_update,
+                            description="Multiplier of the sun on top of Gain")
+    sun_relsize: FloatProperty(name="Sun Size", default=1, min=1, soft_max=50, update=force_update,
+                               description="1 = real sun disc; larger = softer shadows")
+    resolution: EnumProperty(name="Resolution", default="2048", update=force_update,
+                             items=[("2048", "2048 x 1024", "About 25 MB on the GPU"),
+                                    ("4096", "4096 x 2048", "Sharper sky in the background, about 100 MB")],
+                             description="Size of the baked sky map")
+
+    def init(self, context):
+        self.outputs.new("LuxCoreSocketWorld", "World")
+
+    def draw_buttons(self, context, layout):
+        layout.prop(self, "sun")
+        if not self.sun:
+            col = layout.column(align=True)
+            col.prop(self, "elevation")
+            col.prop(self, "azimuth")
+        layout.prop(self, "gain")
+        col = layout.column(align=True)
+        col.prop(self, "visibility")
+        col.prop(self, "altitude")
+        col.prop(self, "groundalbedo", slider=True)
+        layout.prop(self, "ground_enable")
+        if self.ground_enable:
+            layout.prop(self, "ground_color")
+        layout.prop(self, "sun_enable")
+        if self.sun_enable:
+            col = layout.column(align=True)
+            col.prop(self, "sun_gain")
+            col.prop(self, "sun_relsize")
+        layout.prop(self, "resolution", text="")
+
+    def world_layers(self, ctx, roles):
+        return ctx.layers_prague(self, roles)
+
+
 class LuxCoreNodeWorldAdjust(bpy.types.Node, LuxCoreWorldNode):
     """Change saturation, exposure and tint of the connected world"""
     bl_label = "Adjust"
@@ -303,6 +374,7 @@ luxcore_node_categories_world = [
     LuxCoreNodeCategoryWorld("LUXCORE_WORLD_INPUT", "Input", items=[
         NodeItem("LuxCoreNodeWorldHDRI", label="HDRI"),
         NodeItem("LuxCoreNodeWorldSky", label="Sky"),
+        NodeItem("LuxCoreNodeWorldPragueSky", label="Prague Sky"),
         NodeItem("LuxCoreNodeWorldColor", label="Flat Color"),
     ]),
     LuxCoreNodeCategoryWorld("LUXCORE_WORLD_UTILS", "Utils", items=[
@@ -325,6 +397,7 @@ classes = (
     LuxCoreNodeWorldHDRI,
     LuxCoreNodeWorldColor,
     LuxCoreNodeWorldSky,
+    LuxCoreNodeWorldPragueSky,
     LuxCoreNodeWorldAdjust,
     LuxCoreNodeWorldSplit,
     LuxCoreNodeWorldOutput,

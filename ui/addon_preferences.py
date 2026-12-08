@@ -113,6 +113,16 @@ class LuxCoreAddonPreferences(AddonPreferences):
         ),
     )
 
+    prague_dataset: StringProperty(
+        name="Prague Sky Dataset",
+        description=(
+            "SkyModelDataset.dat of the Prague Sky Model, used by the Prague Sky world node "
+            "(download: github.com/PetrVevoda/pragueskymodel)"
+        ),
+        subtype="FILE_PATH",
+        default="",
+    )
+
     # LuxCore online library properties
     global_dir: StringProperty(
         name="Global Files Directory",
@@ -204,6 +214,11 @@ class LuxCoreAddonPreferences(AddonPreferences):
         split = row.split(factor=SPLIT_FACTOR)
         split.label(text="Image Nodes:")
         split.prop(self, "image_node_thumb_default")
+
+        row = layout.row()
+        split = row.split(factor=SPLIT_FACTOR)
+        split.label(text="Prague Sky Dataset:")
+        split.prop(self, "prague_dataset", text="")
 
         row = layout.row()
         row.label(text="Community:")

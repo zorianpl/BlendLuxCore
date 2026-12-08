@@ -11,7 +11,7 @@ from ..utils.node import get_active_output
 
 WORLD_BACKGROUND_LIGHT_NAME = "__WORLD_BACKGROUND_LIGHT__"
 MISSING_IMAGE_COLOR = [1, 0, 1]
-TYPES_SUPPORTING_ENVLIGHTCACHE = {"sky2", "infinite", "constantinfinite"}
+TYPES_SUPPORTING_ENVLIGHTCACHE = {"sky2", "sky3", "infinite", "constantinfinite"}
 
 is_blender_5 = bpy.app.version[0] >= 5 # only test of Blender 5 for now
 
@@ -26,6 +26,11 @@ def convert_light(exporter, obj, obj_key, depsgraph, luxcore_scene, transform, i
         luxcore_scene.DeleteLight(luxcore_name)
 
         prefix = "scene.lights." + luxcore_name + "."
+
+        # A sun lamp that only gives the direction of a Prague Sky node (with its own sun disc)
+        from . import world_nodes
+        if obj.original in world_nodes.prague_sun_objects(scene.world):
+            return pyluxcore.Properties(), None
 
         if obj.data.luxcore.use_cycles_settings:
             return _convert_cycles_light(exporter, obj, depsgraph, luxcore_scene, transform, is_viewport_render,
