@@ -113,9 +113,8 @@ class Context:
         if not pyluxcore_supports_prague():
             self.warn(node, "Prague Sky needs a pyluxcore with the sky3/sun3 lights")
             return []
-        prefs = utils.get_addon_preferences(bpy.context)
-        dataset = bpy.path.abspath(prefs.prague_dataset) if prefs.prague_dataset else ""
-        if not dataset or not os.path.isfile(dataset):
+        dataset = prague_dataset_path()
+        if not dataset:
             self.warn(node, "Prague Sky dataset not found, set it in the add-on preferences")
             return []
 
@@ -207,9 +206,22 @@ def _light_type_names():
         return set() if "Unknown light type" in str(error) else {"SKY3"}
 
 
+def prague_dataset_path():
+    """Absolute path of the Prague dataset from the add-on preferences, or "" if the file is missing."""
+    prefs = utils.get_addon_preferences(bpy.context)
+    dataset = bpy.path.abspath(prefs.prague_dataset) if prefs.prague_dataset else ""
+    return dataset if dataset and os.path.isfile(dataset) else ""
+
+
 def prague_sun_objects(world):
-    """Sun lamps that a Prague Sky node with Sun Disc uses: they are not exported as lights."""
+    """Sun lamps that a Prague Sky node with Sun Disc uses: they are not exported as lights.
+
+    When Prague cannot be exported (old pyluxcore, no dataset) the lamp stays a normal sun,
+    so the scene is not left without light.
+    """
     if not world:
+        return set()
+    if not pyluxcore_supports_prague() or not prague_dataset_path():
         return set()
     world = world.original
     tree = world.luxcore.node_tree
