@@ -16,7 +16,7 @@ type = "add-on"  # Supported types: "add-on", "theme"
 version = "2.11.2-azr.1"
 
 # Optional: link to documentation, support, source files, etc
-website = "https://luxcorerender.org"
+website = "https://github.com/zorianpl/BlendLuxCore/tree/azr-test"
 
 # Optional: tag list defined by Blender and server, see:
 # https://docs.blender.org/manual/en/dev/advanced/extensions/tags.html
