@@ -9,7 +9,7 @@ The build installs **next to** the official BlendLuxCore and does not change it.
 Your .blend files work in both.
 
 ## Requirements
-- Windows 64-bit (other systems: not yet)
+- Windows 64-bit or Linux 64-bit (glibc 2.28 or newer, e.g. Ubuntu 20.04+); no macOS yet
 - Blender 5.1 or newer (Python 3.13)
 - For the Prague Sky node: online access allowed in Blender
   (Preferences > System > Network) at the first start, see "Network use"
@@ -18,7 +18,7 @@ Your .blend files work in both.
 1. Edit > Preferences > Add-ons: **disable** "BlendLuxCore" (do not remove it).
 2. Save the preferences and **restart Blender**.
 3. Edit > Preferences > Get Extensions > menu (top right) > **Install from Disk…**
-   and select `blendluxcore_azr_test-2.11.2-azr.1-windows-x64.zip`.
+   and select the zip for your system (`…-windows-x64.zip` or `…-linux-x64.zip`).
 4. Enable "BlendLuxCore AZR Test". The render engine is called **"LuxCore (AZR test)"**.
 
 Nothing else to set: the render engine is inside the add-on.
@@ -61,7 +61,8 @@ Download button and a field for your own dataset file (e.g. on a computer withou
 The LuxCore Online Library (asset downloads) works as in the official add-on.
 
 ## Known limitations
-- Windows only.
+- No macOS build yet.
+- Linux: tested on Ubuntu 24.04 (CPU). GPU rendering on Linux is not tested yet.
 - Prague Sky is computed into a map (Resolution setting). At 2048 very sharp
   reflections of clouds can look soft – use 4096.
 - World Split and Prague Sky need the pyluxcore of this build (included).
