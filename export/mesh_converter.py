@@ -52,6 +52,19 @@ def get_ndarray(
     return buffer
 
 
+def _compact_corners(triangles, corner_count):
+    """Return (used corner indices, triangles renumbered to them).
+
+    The order of the corners is kept (ascending), so the result is stable.
+    """
+    used = np.zeros(corner_count, dtype=bool)
+    used[triangles.ravel()] = True
+    corners = np.flatnonzero(used)
+    remap = np.zeros(corner_count, dtype=np.uint32)
+    remap[corners] = np.arange(len(corners), dtype=np.uint32)
+    return corners, remap[triangles]
+
+
 def convert(
     obj,
     mesh_key,
@@ -235,16 +248,35 @@ def convert(
                     print(f"[diag] first bake of {name!r} with a transformation "
                           f"(use_instancing=False). translation: {translation}")
 
-            luxcore_scene.DefineMeshExt(
-                name=name,
-                points=loop_points,
-                triangles=mat_triangles,
-                normals=loop_normals,
-                uvs=uvs,
-                colors=rgb,
-                alphas=alphas,
-                transformation=mesh_transform,
-            )
+            if len(unique_mats) > 1 and os.environ.get("BLC_VRAM_FIX", "1") != "0":
+                # Each submesh gets only the corners its own triangles use. Before,
+                # every material got a full copy of all points/normals/UVs/colors,
+                # so a mesh with N materials used ~N times the memory (VRAM).
+                # The triangles are the same, only renumbered.
+                corners, local_triangles = _compact_corners(
+                    mat_triangles, len(loop_points)
+                )
+                luxcore_scene.DefineMeshExt(
+                    name=name,
+                    points=loop_points[corners],
+                    triangles=local_triangles,
+                    normals=loop_normals[corners],
+                    uvs=[uv[corners] for uv in uvs],
+                    colors=[c[corners] for c in rgb],
+                    alphas=[a[corners] for a in alphas],
+                    transformation=mesh_transform,
+                )
+            else:
+                luxcore_scene.DefineMeshExt(
+                    name=name,
+                    points=loop_points,
+                    triangles=mat_triangles,
+                    normals=loop_normals,
+                    uvs=uvs,
+                    colors=rgb,
+                    alphas=alphas,
+                    transformation=mesh_transform,
+                )
             mesh_definitions.append((name, mat))
 
         duration = time() - start_time
