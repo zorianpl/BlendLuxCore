@@ -2,10 +2,10 @@ schema_version = "1.0.0"
 
 # Example of manifest file for a Blender extension
 # Change the values according to your extension
-id = "blendluxcore"
-name = "BlendLuxCore"
-tagline = "LuxCore"
-maintainer = "Johannes Hinrichs (CodeFHD), Howetuft"
+id = "blendluxcore_openpbr_test"
+name = "BlendLuxCore OpenPBR Test"
+tagline = "Unofficial LuxCore test build: OpenPBR material"
+maintainer = "zorianpl (unofficial test build of BlendLuxCore)"
 type = "add-on"  # Supported types: "add-on", "theme"
 
 
@@ -13,7 +13,7 @@ type = "add-on"  # Supported types: "add-on", "theme"
 # I.e. MAJOR.MINOR.PATCH
 # E.g.: "2.9.4": major: 2; minor: 9; patch: 3.
 # or for pre-release versions: "2.9.4-alpha.1": major: 2; minor: 9; patch: 3; pre-release: alpha.1
-version = "2.11.1"
+version = "2.11.2-openpbr.1"
 
 # Optional: link to documentation, support, source files, etc
 website = "https://luxcorerender.org"
@@ -22,7 +22,7 @@ website = "https://luxcorerender.org"
 # https://docs.blender.org/manual/en/dev/advanced/extensions/tags.html
 tags = ["Render"]
 
-blender_version_min = "4.5.0"
+blender_version_min = "5.1.0"
 # # Optional: Blender version that the extension does not support, earlier versions are supported.
 # # This can be omitted and defined later on the extensions platform if an issue is found.
 # blender_version_max = "5.1.0"
@@ -63,7 +63,7 @@ wheels = []
 # # For longer explanations use the documentation or detail page.
 #
 [permissions]
-network = "Need to download render engine"
+network = "LuxCore Online Library downloads"
 files = "File exchanges between renderer and denoiser"
 # clipboard = "Copy and paste bone transforms"
 

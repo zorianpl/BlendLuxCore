@@ -492,38 +492,72 @@ def _fetch_wheels():
     return result
 
 
+# Test build: pyluxcore is shipped inside the add-on (folder pyluxcore_lib) and
+# loaded from there. It is never installed into the shared Blender folder
+# extensions/.local, so the official BlendLuxCore (and its pyluxcore) stays as it is.
+PRIVATE_LIB_FOLDER = ROOT_FOLDER / "pyluxcore_lib"
+
+CONFLICT_MSG = """
+
+LuxCore OpenPBR test build: the official BlendLuxCore {what}.
+Both add-ons use the same scene settings, so only one can be active.
+1. Edit > Preferences > Add-ons: disable "BlendLuxCore", enable "BlendLuxCore OpenPBR Test"
+2. Save the preferences and restart Blender
+To go back: disable this test build, enable BlendLuxCore, restart Blender.
+"""
+
+
+def official_addon_enabled():
+    """Name of the enabled official BlendLuxCore add-on, or None."""
+    for name in bpy.context.preferences.addons.keys():
+        if name.rsplit(".", 1)[-1].lower() == "blendluxcore":
+            return name
+    return None
+
+
+def _restore_exec_bits(folder):
+    """Blender unpacks the extension zip without file modes: make the denoiser
+    executable again (Linux/macOS)."""
+    import stat
+    for sub in ("pyluxcore.oidn", "pyluxcore.libs", "pyluxcore.dylibs"):
+        path = folder / sub
+        if not path.is_dir():
+            continue
+        for item in path.iterdir():
+            if item.is_file() and not item.name.endswith((".txt", ".md")):
+                mode = item.stat().st_mode
+                wanted = mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
+                if mode != wanted:
+                    try:
+                        item.chmod(wanted)
+                    except OSError as error:
+                        print(f"[BLC] Could not make '{item}' executable: {error}")
+
+
 def ensure_pyluxcore():
-    """Ensure pyluxcore is duly installed.
+    """Put the pyluxcore shipped with this add-on first on sys.path."""
+    lib = str(PRIVATE_LIB_FOLDER)
+    print(f"[BLC] OpenPBR test build: pyluxcore from '{lib}'")
 
-    This is a prerequisite for being able to import pyluxcore into the rest of
-    BlendLuxCore.
-    We cannot 'pip install' directly, as it would install pyluxcore
-    system-wide, not just in Blender environment. Blender has got its own logic
-    for wheel installation, we must rely on it.
-    The source which we must fetch wheels from is to be found in settings.
-    """
+    if official_addon_enabled():
+        raise RuntimeError(CONFLICT_MSG.format(what="is enabled"))
 
-    print("[BLC] Ensuring pyluxcore")
+    loaded = sys.modules.get("pyluxcore")
+    if loaded is not None:
+        origin = os.path.normcase(os.path.abspath(getattr(loaded, "__file__", "") or ""))
+        if not origin.startswith(os.path.normcase(os.path.abspath(lib))):
+            raise RuntimeError(CONFLICT_MSG.format(
+                what="was loaded in this Blender session (its pyluxcore is still in memory)"))
+        return
 
-    # Fetch wheels (download or copy from local source, depending on settings)
-    # and install them
-    fetch_result, wheel_hash = _fetch_wheels()
+    if not PRIVATE_LIB_FOLDER.is_dir():
+        raise RuntimeError(f"pyluxcore not found in the add-on ('{lib}')")
 
-    if fetch_result == FetchWheelStatus.OK:
-        # Install wheels
-        print("[BLC] Installing wheel(s)")
-        try:
-            _install_wheels()
-        except ValueError:
-            print("[BLC] No wheel installed - BlendLuxCore may be unusable")
-        else:
-            _save_installation_info(wheel_hash)
-    elif fetch_result == FetchWheelStatus.CACHE:
-        # Wheels have been found in cache and thus are already installed:
-        # => Nothing to do
-        print(
-            "[BLC] Skipping pyluxcore installation. Similar wheel(s) already "
-            "installed."
-        )
-    elif fetch_result == FetchWheelStatus.ERROR:
-        print(ENSURE_ERROR_MSG)
+    if os.name == "posix":
+        _restore_exec_bits(PRIVATE_LIB_FOLDER)
+
+    if lib in sys.path:
+        sys.path.remove(lib)
+    sys.path.insert(0, lib)
+    import importlib
+    importlib.invalidate_caches()
