@@ -79,6 +79,10 @@ class LuxCoreRenderEngine(bpy.types.RenderEngine):
             if getattr(self, "session", None):
                 if not self.is_preview:
                     print("[Engine] del: stopping session")
+                try:
+                    viewport.wait_for_denoiser(self)
+                except Exception:
+                    pass
                 if self.session.IsStarted():
                     self.session.Stop()
                 del self.session
@@ -148,6 +152,7 @@ class LuxCoreRenderEngine(bpy.types.RenderEngine):
         try:
             viewport.view_draw(self, context, depsgraph)
         except Exception as error:
+            viewport.wait_for_denoiser(self)
             del self.session
             self.session = None
 

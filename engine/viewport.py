@@ -62,8 +62,19 @@ def force_session_restart(engine):
     engine.keep_scene is True. Otherwise, the whole scene is exported again.
     """
     if engine.session is not None:
+        wait_for_denoiser(engine)
         engine.session.Stop()
         engine.session = None
+
+
+def wait_for_denoiser(engine):
+    """
+    The viewport OIDN denoiser runs in a background thread on the film of the
+    session. Wait for it before the session is edited, stopped or replaced.
+    """
+    framebuffer = getattr(engine, "framebuffer", None)
+    if framebuffer is not None:
+        framebuffer.wait_denoiser()
 
 
 def restart_session(engine, context, depsgraph):
@@ -189,6 +200,7 @@ def view_update(engine, context, depsgraph, changes=None):
             force_session_restart(engine)
             return
         s = time()
+        wait_for_denoiser(engine)
         # We have to re-assign the session because it might have been replaced
         # due to filmsize change
         engine.session = engine.exporter.update(
@@ -260,6 +272,7 @@ def view_draw(engine, context, depsgraph):
     if not engine.framebuffer or engine.framebuffer.needs_replacement(
         context, scene
     ):
+        wait_for_denoiser(engine)
         engine.framebuffer = FrameBuffer(engine, context, scene)
 
     framebuffer = engine.framebuffer
@@ -281,6 +294,7 @@ def view_draw(engine, context, depsgraph):
         # for everything else we call view_update().
         # We have to re-assign the session because it might have been
         # replaced due to filmsize change.
+        wait_for_denoiser(engine)
         engine.session = engine.exporter.update(
             depsgraph, context, engine.session, changes
         )
@@ -320,7 +334,8 @@ def view_draw(engine, context, depsgraph):
 
         # ...and denoise
         use_oidn = context.scene.luxcore.viewport.get_denoiser(context) == "OIDN"
-        if use_oidn and not framebuffer.denoised:
+        if use_oidn and not framebuffer.collect_denoised():
+            # The denoiser runs in a background thread, the UI stays responsive
             if not framebuffer.is_denoiser_active():
                 print("Starting OIDN denoiser...")
                 framebuffer.start_denoiser(engine)

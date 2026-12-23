@@ -22,16 +22,23 @@ if _needs_reload:
     importlib.reload(utils)
 
 
-def run_denoiser(framebuffer, engine):
-    """Denoiser worker."""
-    session = engine.session
-    film = session.GetFilm()
-    film.ApplyOIDN(0)  # Apply on first stage in pipeline
+def run_denoiser(framebuffer, session, generation):
+    """
+    Denoiser worker, runs in a background thread.
+    No bpy or gpu calls here: the result is put into the buffer and drawn
+    in the main thread (FrameBuffer.collect_denoised()).
+    """
+    try:
+        film = session.GetFilm()
+        film.ApplyOIDN(0)  # Apply on first stage in pipeline
+        data = framebuffer.read_film(session, execute_imagepipeline=False)
+    except Exception as error:
+        print("[Viewport] OIDN denoiser failed:", error)
+        data = False
 
-    framebuffer.update(session, execute_imagepipeline=False)
-    framebuffer.draw()
-    framebuffer.denoised = True
-    engine.tag_redraw()
+    with framebuffer._denoiser_lock:
+        if generation == framebuffer._denoiser_generation:
+            framebuffer._denoised_data = data
 
 
 class FrameBuffer:
@@ -62,6 +69,10 @@ class FrameBuffer:
         # Denoiser
         self.denoised = False  # Set to true after denoising
         self._denoiser_thread = None
+        self._denoiser_lock = threading.Lock()
+        self._denoiser_generation = 0
+        # numpy array from the denoiser thread, False if it failed
+        self._denoised_data = None
 
     def _initialize_transparency(self, scene, context):
         if utils.is_valid_camera(
@@ -187,24 +198,59 @@ class FrameBuffer:
         ) * region_width + aspect * base * (2 * border_min - 1)
 
     def start_denoiser(self, engine):
+        """
+        Start OIDN in a background thread, so the Blender UI does not wait
+        for it. The result is collected in the main thread with
+        collect_denoised(), because the gpu module must not be used here.
+        """
+        self._denoised_data = None
         self._denoiser_thread = threading.Thread(
             target=run_denoiser,
-            args=(self, engine),
+            args=(self, engine.session, self._denoiser_generation),
+            daemon=True,
         )
-        self._denoiser_thread.run()
+        self._denoiser_thread.start()
 
     def is_denoiser_active(self):
-        return self._denoiser_thread and self._denoiser_thread.is_alive()
+        return self._denoiser_thread is not None and self._denoiser_thread.is_alive()
+
+    def wait_denoiser(self):
+        """
+        Wait until a running denoiser is done. Call this before the session
+        is edited, stopped or replaced: the denoiser thread works on its film.
+        """
+        if self._denoiser_thread is not None and self._denoiser_thread.is_alive():
+            self._denoiser_thread.join()
+
+    def collect_denoised(self):
+        """
+        Main thread: if the denoiser has finished, show its result.
+        Returns True once the denoised image is in the buffer.
+        """
+        if self.denoised:
+            return True
+        if self.is_denoiser_active():
+            return False
+        with self._denoiser_lock:
+            data = self._denoised_data
+            self._denoised_data = None
+        if data is None:
+            return False
+        if data is not False:
+            # False: the denoiser failed, keep the noisy image
+            self._set_buffer(data)
+        self.denoised = True
+        self._denoiser_thread = None
+        return True
 
     def reset_denoiser(self):
-        self.denoiser_result_cached = False  # TODO
-        print("RESET DENOISER")
+        # A result of a running denoiser is now outdated and will be dropped
+        with self._denoiser_lock:
+            self._denoiser_generation += 1
+            self._denoised_data = None
         self.denoised = False
-        if self._denoiser_thread is None:
-            return
-        self._denoiser_thread = None
 
-    def update(self, luxcore_session, execute_imagepipeline=True):
+    def read_film(self, luxcore_session, execute_imagepipeline=True):
         # The gpu buffer uses 16-bit float. Values >= 65520 get cast to
         # infinty, leading to a black viewport.
         # Here, I need to get the data into a separate numpy array to handle
@@ -219,9 +265,16 @@ class FrameBuffer:
             execute_imagepipeline
         )
         data[data > 65519] = 65519
+        return data
+
+    def _set_buffer(self, data):
+        bufferdepth = 4 if self._transparent else 3
         self.buffer = gpu.types.Buffer(
             "FLOAT", [self._width * self._height * bufferdepth], data
         )
+
+    def update(self, luxcore_session, execute_imagepipeline=True):
+        self._set_buffer(self.read_film(luxcore_session, execute_imagepipeline))
 
     def draw(self):
         format = "RGBA16F" if self._transparent else "RGB16F"
