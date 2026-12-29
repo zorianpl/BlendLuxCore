@@ -86,6 +86,7 @@ def convert(exporter, scene, context=None, engine=None):
                 # Used by the scene, see create_session(). It is also here so
                 # that the viewport restarts when the user edits it
                 "scene.compatibility.legacynegativescale": config.legacy,
+                "scene.compatibility.legacyglossycoating": config.legacy,
                 "path.albedospecular.type": scene.luxcore.denoiser.albedo_specular_passthrough_mode,
                 "path.albedospecular.glossinessthreshold": 0.05,
             }

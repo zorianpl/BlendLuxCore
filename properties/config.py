@@ -560,7 +560,8 @@ class LuxCoreConfig(PropertyGroup):
     legacy: BoolProperty(name="Legacy", default=False,
                          description="Keep the behaviour of earlier LuxCore versions, so that old scenes "
                                      "look the same as before. For example negative scale: the normals of "
-                                     "mirrored objects are flipped, as in LuxCore v2.4 - v2.11. "
+                                     "mirrored objects are flipped, as in LuxCore v2.4 - v2.11, and "
+                                     "Glossy Coating is darker on the GPU. "
                                      "Leave it disabled for new scenes")
 
     # Min. epsilon settings (drawn in ui/units.py)

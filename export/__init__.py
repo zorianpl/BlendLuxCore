@@ -162,7 +162,8 @@ class Exporter(object):
         legacy = scene.luxcore.config.legacy
         luxcore_scene.Parse(
             utils.luxutils.create_props(
-                "scene.compatibility.", {"legacynegativescale": legacy}
+                "scene.compatibility.",
+                {"legacynegativescale": legacy, "legacyglossycoating": legacy},
             )
         )
 
