@@ -25,3 +25,4 @@ class LUXCORE_RENDER_PT_legacy(Panel, RenderButtonsPanel):
         col = layout.column(align=True)
         col.label(text="As in earlier versions:")
         col.label(text="Negative scale (v2.4 - v2.11)", icon="DOT")
+        col.label(text="Gain of sun lights (v2.3 - v2.11)", icon="DOT")

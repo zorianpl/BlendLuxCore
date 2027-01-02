@@ -228,7 +228,7 @@ def _convert_luxcore_light(exporter, obj, depsgraph, luxcore_scene, transform, i
             # point/sphere
             definitions["type"] = "point" if light.shadow_soft_size == 0 else "sphere"
 
-        _define_brightness_and_color(light, definitions)
+        _define_brightness_and_color(light, definitions, scene)
 
         # Position is set by transformation property
         definitions["position"] = [0, 0, 0]
@@ -240,7 +240,7 @@ def _convert_luxcore_light(exporter, obj, depsgraph, luxcore_scene, transform, i
     elif light.type == "SUN":
         distant_dir = [-sun_dir[0], -sun_dir[1], -sun_dir[2]]
 
-        _define_brightness_and_color(light, definitions)
+        _define_brightness_and_color(light, definitions, scene)
 
         # A sun attached to a Prague Sky world is exported as sun3,
         # so sun and sky stay a physically consistent pair
@@ -322,7 +322,7 @@ def _convert_luxcore_light(exporter, obj, depsgraph, luxcore_scene, transform, i
             definitions["coneangle"] = coneangle
             definitions["conedeltaangle"] = conedeltaangle
 
-        _define_brightness_and_color(light, definitions)
+        _define_brightness_and_color(light, definitions, scene)
 
         # Position and direction are set by transformation property
         definitions["position"] = [0, 0, 0]
@@ -337,7 +337,7 @@ def _convert_luxcore_light(exporter, obj, depsgraph, luxcore_scene, transform, i
             definitions["type"] = "laser"
             definitions["radius"] = light.size / 2
 
-            _define_brightness_and_color(light, definitions)
+            _define_brightness_and_color(light, definitions, scene)
 
             # Position and direction are set by transformation property
             definitions["position"] = [0, 0, 0]
@@ -927,15 +927,17 @@ def apply_exposure(gain, exposure):
     return [x * pow(2, exposure) for x in gain]
 
 
-def _define_brightness_and_color(light, definitions):
+def _define_brightness_and_color(light, definitions, scene):
     # Brightness
     normalize_by_color = light.luxcore.normalizebycolor
     gain = None
 
     # Sun lights have no unit in the UI, only a gain. Another unit can still be
     # stored, e.g. when a point light with the Power unit was changed to a sun.
-    # It would replace the gain of the sun with 1.
-    unit = "artistic" if light.type == "SUN" else light.luxcore.light_unit
+    # It would replace the gain of the sun with 1 (the legacy behaviour).
+    unit = light.luxcore.light_unit
+    if light.type == "SUN" and not scene.luxcore.config.legacy:
+        unit = "artistic"
 
     if unit == "power":
         efficency = light.luxcore.efficacy
